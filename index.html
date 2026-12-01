@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="0.1.0">
+<title>Workshop-Feedback</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #0f2a4a; --karte: #ffffff; --text: #10213a; --leise: #5a6b82;
+    --blau: #1f6fd1; --blau-hell: #e6f0fc; --stern: #f5b301; --stern-aus: #d5dce6;
+    --fehler: #b42318;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .versteckt { display: none !important; }
+
+  /* ---------- Handy ---------- */
+  .handy { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  .karte { background: var(--karte); border-radius: 20px; padding: 24px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; line-height: 1.2; }
+  .unter { color: var(--leise); margin: 0 0 18px; font-size: 1rem; }
+  .frage { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--blau-hell); }
+  .frage h2 { font-size: 1.15rem; margin: 0 0 6px; }
+  .sterne { display: flex; justify-content: space-between; gap: 4px; }
+  .sterne button {
+    flex: 1; aspect-ratio: 1; border: 0; background: none; cursor: pointer; padding: 0;
+    font-size: clamp(2.3rem, 13vw, 3.2rem); line-height: 1; color: var(--stern-aus);
+    transition: transform .1s, color .1s; -webkit-tap-highlight-color: transparent;
+  }
+  .sterne button.an { color: var(--stern); }
+  .sterne button:active { transform: scale(.9); }
+  .stern-text { text-align: center; min-height: 1.3em; font-weight: 600; color: var(--leise); margin: 2px 0 0; font-size: .95rem; }
+  label { display: block; font-weight: 700; font-size: 1.15rem; margin-bottom: 6px; }
+  .klein { font-weight: 400; color: var(--leise); font-size: .9rem; }
+  textarea { width: 100%; min-height: 90px; border: 2px solid var(--stern-aus); border-radius: 12px; padding: 12px; font: inherit; font-size: 1rem; resize: vertical; }
+  textarea:focus { outline: none; border-color: var(--blau); }
+  .zaehler { text-align: right; color: var(--leise); font-size: .85rem; margin-top: 4px; }
+  .knopf { width: 100%; margin-top: 18px; padding: 18px; border: 0; border-radius: 14px; background: var(--blau); color: #fff; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
+  .knopf:disabled { background: #9db6d6; cursor: not-allowed; }
+  .knopf.zweit { background: var(--blau-hell); color: var(--blau); font-size: 1rem; padding: 14px; }
+  .hinweis { text-align: center; color: var(--leise); font-size: .9rem; margin: 8px 0 0; }
+  .fehler { color: var(--fehler); margin-top: 12px; text-align: center; }
+  .danke { text-align: center; font-size: 3rem; margin: 0; }
+
+  /* Ergebnis (Handy + Beamer) */
+  .anzahl { text-align: center; color: var(--leise); margin: 0 0 12px; }
+  .erg { margin: 14px 0; }
+  .erg .kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .erg .titel { font-weight: 600; }
+  .erg .wert { font-weight: 800; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  .erg .wert small { font-weight: 400; font-size: .8rem; color: var(--leise); }
+  .erg .spur { background: var(--blau-hell); border-radius: 8px; height: 14px; overflow: hidden; margin-top: 4px; }
+  .erg .fuell { background: var(--stern); height: 100%; width: 0; border-radius: 8px; transition: width .6s ease; }
+
+  /* ---------- Beamer ---------- */
+  .beamer { display: grid; grid-template-columns: 1fr minmax(260px, 28vw); gap: 3vw; padding: 3vw; min-height: 100vh; color: #fff; }
+  .beamer h1 { font-size: clamp(2rem, 3.8vw, 4rem); margin: 0 0 .5vw; }
+  .beamer .anzahl { color: #cfe0f5; text-align: left; font-size: clamp(1.2rem, 2vw, 2rem); margin: 0 0 1.5vw; }
+  .beamer .erg { margin: 1.6vw 0; }
+  .beamer .erg .titel { font-size: clamp(1.4rem, 2.4vw, 2.6rem); }
+  .beamer .erg .wert { font-size: clamp(2.2rem, 4.5vw, 4.8rem); line-height: 1; }
+  .beamer .erg .wert small { color: #cfe0f5; font-size: .4em; }
+  .beamer .erg .spur { height: clamp(22px, 2.6vw, 40px); background: rgba(255,255,255,.15); margin-top: .6vw; }
+  .beamer .kommentare h2 { font-size: clamp(1.3rem, 2.2vw, 2.4rem); margin: 2.5vw 0 1vw; }
+  .beamer .kommentare .liste { display: grid; gap: 1vw; }
+  .beamer .kommentar { background: rgba(255,255,255,.1); border-left: 6px solid var(--stern); border-radius: 10px; padding: 1vw 1.4vw; font-size: clamp(1.1rem, 1.7vw, 1.8rem); }
+  .beamer .qr { background: #fff; color: var(--text); border-radius: 20px; padding: 1.5vw; text-align: center; align-self: start; position: sticky; top: 3vw; }
+  .beamer .qr h2 { margin: 0 0 1vw; font-size: clamp(1.3rem, 2.2vw, 2.4rem); }
+  .beamer .qr img { width: 100%; height: auto; image-rendering: pixelated; }
+  .beamer .qr .adresse { font-size: clamp(.8rem, 1vw, 1.1rem); color: var(--leise); word-break: break-all; margin-top: .5vw; }
+  .beamer .leer { font-size: clamp(1.3rem, 2.2vw, 2.4rem); opacity: .85; }
+  @media (max-width: 800px) { .beamer { grid-template-columns: 1fr; } .beamer .qr { position: static; } }
+</style>
+</head>
+<body>
+
+<!-- ================= Handy-Ansicht ================= -->
+<main id="handy" class="handy versteckt">
+  <section id="formular" class="karte">
+    <h1>Wie war der Workshop?</h1>
+    <p class="unter">Drei kurze Fragen. Anonym.</p>
+    <div id="fragen"></div>
+    <label for="mitnehmen">Was nehme ich mit? <span class="klein">(freiwillig)</span></label>
+    <textarea id="mitnehmen" maxlength="300" placeholder="Ein Gedanke, eine Idee, ein Vorhaben …"></textarea>
+    <div class="zaehler"><span id="zeichen">0</span> / 300</div>
+    <button class="knopf" id="absenden" disabled>Absenden</button>
+    <p class="hinweis" id="hinweis">Bitte alle drei Fragen beantworten.</p>
+    <p class="fehler versteckt" id="fehler"></p>
+  </section>
+
+  <section id="dankeKarte" class="karte versteckt">
+    <p class="danke">🙌</p>
+    <h1 style="text-align:center">Danke!</h1>
+    <p class="unter" style="text-align:center;margin-bottom:6px">So sieht es gerade aus:</p>
+    <div id="ergebnisHandy"></div>
+    <button class="knopf zweit" id="nochmal">Noch eine Bewertung abgeben</button>
+  </section>
+</main>
+
+<!-- ================= Beamer-Ansicht ================= -->
+<main id="beamer" class="beamer versteckt">
+  <section>
+    <h1>Wie war der Workshop?</h1>
+    <div id="ergebnisBeamer"></div>
+    <div class="kommentare versteckt" id="kommentarBox">
+      <h2>Was nehme ich mit?</h2>
+      <div class="liste" id="kommentare"></div>
+    </div>
+  </section>
+  <aside class="qr">
+    <h2>Jetzt mitmachen!</h2>
+    <div id="qrBild"></div>
+    <div class="adresse" id="qrAdresse"></div>
+  </aside>
+</main>
+
+<script>
+  // Öffentliche Verbindung zur Datenbank (nur der öffentliche Schlüssel, abgesichert durch Zugriffsregeln)
+  const SUPABASE_URL = "https://cpsjjfbtazjyxpkmeljl.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_n_CnDmac6BYxwgj-IJ8wSQ_V1IwOv_n";
+  const OEFFENTLICHE_ADRESSE = "https://acropora42.github.io/workshop-feedback/";
+  const TABELLE = "workshop_umfrage";
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const FRAGEN = [
+    { feld: "gesamt",     text: "Wie hat Ihnen der Workshop gefallen?",     kurz: "Gesamteindruck",
+      stufen: ["", "Gar nicht", "Eher nicht", "Geht so", "Gut", "Sehr gut"] },
+    { feld: "praxis",     text: "Wie nützlich ist das für Ihre Arbeit?",     kurz: "Praxisnutzen",
+      stufen: ["", "Gar nicht", "Wenig", "Etwas", "Ziemlich", "Sehr"] },
+    { feld: "empfehlung", text: "Würden Sie den Workshop weiterempfehlen?", kurz: "Weiterempfehlung",
+      stufen: ["", "Sicher nicht", "Eher nicht", "Vielleicht", "Wahrscheinlich", "Auf jeden Fall"] },
+  ];
+
+  const istBeamer = new URLSearchParams(location.search).has("beamer");
+  let alle = [];
+
+  // ---------- Ergebnis zeichnen ----------
+  function zeichneErgebnis(ziel, beamer) {
+    const anzahl = alle.length;
+    ziel.innerHTML = "";
+    if (beamer && anzahl === 0) {
+      const p = document.createElement("p");
+      p.className = "leer";
+      p.textContent = "Noch keine Antworten. Scannen Sie den QR-Code!";
+      ziel.appendChild(p);
+      return;
+    }
+    const a = document.createElement("p");
+    a.className = "anzahl";
+    a.textContent = anzahl === 1 ? "1 Antwort" : `${anzahl} Antworten`;
+    ziel.appendChild(a);
+
+    FRAGEN.forEach(f => {
+      const schnitt = anzahl ? alle.reduce((s, z) => s + z[f.feld], 0) / anzahl : 0;
+      const d = document.createElement("div");
+      d.className = "erg";
+      d.innerHTML = `<div class="kopf"><span class="titel"></span><span class="wert"><span class="zahl"></span> <small>von 5 ★</small></span></div>
+                     <div class="spur"><div class="fuell"></div></div>`;
+      d.querySelector(".titel").textContent = f.kurz;
+      d.querySelector(".zahl").textContent = schnitt.toFixed(1).replace(".", ",");
+      ziel.appendChild(d);
+      requestAnimationFrame(() => { d.querySelector(".fuell").style.width = (schnitt / 5 * 100) + "%"; });
+    });
+  }
+
+  function zeichneKommentare() {
+    const liste = document.getElementById("kommentare");
+    const mit = alle.filter(z => z.mitnehmen && z.mitnehmen.trim()).slice(-6).reverse();
+    document.getElementById("kommentarBox").classList.toggle("versteckt", mit.length === 0);
+    liste.innerHTML = "";
+    mit.forEach(z => {
+      const d = document.createElement("div");
+      d.className = "kommentar";
+      d.textContent = z.mitnehmen; // als Text, nie als HTML
+      liste.appendChild(d);
+    });
+  }
+
+  async function ladeAlle() {
+    const { data, error } = await db.from(TABELLE)
+      .select("id, gesamt, praxis, empfehlung, mitnehmen")
+      .order("id", { ascending: true });
+    if (!error && data) alle = data;
+    return !error;
+  }
+
+  function aktualisiere() {
+    if (istBeamer) {
+      zeichneErgebnis(document.getElementById("ergebnisBeamer"), true);
+      zeichneKommentare();
+    } else if (!document.getElementById("dankeKarte").classList.contains("versteckt")) {
+      zeichneErgebnis(document.getElementById("ergebnisHandy"), false);
+    }
+  }
+
+  // Live-Aktualisierung: neue Antworten kommen sofort an
+  function starteLive() {
+    db.channel("umfrage-live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: TABELLE }, neu => {
+        if (!alle.some(z => z.id === neu.new.id)) alle.push(neu.new);
+        aktualisiere();
+      })
+      .subscribe();
+    // Sicherheitsnetz, falls die Live-Verbindung kurz abreißt
+    setInterval(async () => { if (await ladeAlle()) aktualisiere(); }, 15000);
+  }
+
+  // ---------- Handy ----------
+  function starteHandy() {
+    document.getElementById("handy").classList.remove("versteckt");
+    const antworten = {};
+    const knopf = document.getElementById("absenden");
+    const hinweis = document.getElementById("hinweis");
+    const feld = document.getElementById("mitnehmen");
+    const fehler = document.getElementById("fehler");
+    const box = document.getElementById("fragen");
+
+    function pruefe() {
+      const fertig = FRAGEN.every(f => antworten[f.feld]);
+      knopf.disabled = !fertig;
+      hinweis.classList.toggle("versteckt", fertig);
+    }
+
+    FRAGEN.forEach(f => {
+      const wrap = document.createElement("div");
+      wrap.className = "frage";
+      const h = document.createElement("h2");
+      h.textContent = f.text;
+      const reihe = document.createElement("div");
+      reihe.className = "sterne";
+      reihe.setAttribute("role", "radiogroup");
+      reihe.setAttribute("aria-label", f.text);
+      const txt = document.createElement("p");
+      txt.className = "stern-text";
+      txt.innerHTML = "&nbsp;";
+      for (let i = 1; i <= 5; i++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "★";
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-label", `${f.kurz}: ${i} von 5 Sternen`);
+        b.addEventListener("click", () => {
+          antworten[f.feld] = i;
+          [...reihe.children].forEach((x, k) => {
+            x.classList.toggle("an", k < i);
+            x.setAttribute("aria-checked", k + 1 === i);
+          });
+          txt.textContent = f.stufen[i];
+          pruefe();
+        });
+        reihe.appendChild(b);
+      }
+      wrap.append(h, reihe, txt);
+      box.appendChild(wrap);
+    });
+
+    feld.addEventListener("input", () => {
+      document.getElementById("zeichen").textContent = feld.value.length;
+    });
+
+    knopf.addEventListener("click", async () => {
+      if (knopf.disabled) return;
+      knopf.disabled = true;
+      knopf.textContent = "Wird gesendet …";
+      fehler.classList.add("versteckt");
+      const mitnehmen = feld.value.trim().slice(0, 300) || null;
+      const { error } = await db.from(TABELLE).insert({ ...antworten, mitnehmen });
+      if (error) {
+        fehler.textContent = "Das hat leider nicht geklappt. Bitte noch einmal versuchen.";
+        fehler.classList.remove("versteckt");
+        knopf.disabled = false;
+        knopf.textContent = "Absenden";
+        return;
+      }
+      await ladeAlle();
+      document.getElementById("formular").classList.add("versteckt");
+      document.getElementById("dankeKarte").classList.remove("versteckt");
+      window.scrollTo(0, 0);
+      aktualisiere();
+      starteLive();
+    });
+
+    document.getElementById("nochmal").addEventListener("click", () => location.reload());
+  }
+
+  // ---------- Beamer ----------
+  async function starteBeamer() {
+    document.getElementById("beamer").classList.remove("versteckt");
+    const qr = qrcode(0, "M");
+    qr.addData(OEFFENTLICHE_ADRESSE);
+    qr.make();
+    document.getElementById("qrBild").innerHTML = qr.createImgTag(10, 0);
+    document.getElementById("qrAdresse").textContent = OEFFENTLICHE_ADRESSE.replace("https://", "");
+    await ladeAlle();
+    aktualisiere();
+    starteLive();
+  }
+
+  if (istBeamer) starteBeamer(); else starteHandy();
+</script>
+</body>
+</html>
