@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="1.0.0">
+<meta name="app-version" content="1.1.0">
 <title>KI-Kompass · Feedback</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
-  :root { --blau:#0b3d91; --gold:#f5b301; --grau:#6b7280; --hell:#f4f6fb; }
+  :root { --blau:#0b3d91; --gold:#f5b301; --grau:#6b7280; --hell:#e2f4df; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--hell); color:#111; }
   .handy { max-width:520px; margin:0 auto; padding:20px 18px 40px; }
@@ -33,27 +33,30 @@
   .klein { color:var(--grau); font-size:.9rem; text-align:center; }
 
   /* Beamer */
-  body.beamer { background:#0b1f4d; color:#fff; }
-  .bühne { display:grid; grid-template-columns: 1fr 360px; gap:40px; padding:40px 50px; min-height:100vh; }
-  .bühne h1 { color:#fff; font-size:3.2rem; margin:0 0 6px; }
-  .bühne .sub { color:#c9d4f2; font-size:1.5rem; }
+  body.beamer { background:#dff2dc; color:#16301a; }
+  .bühne { display:grid; align-content:start; grid-template-columns: 1fr 360px; gap:40px; padding:40px 50px; }
+  .bühne h1 { color:var(--blau); font-size:3.2rem; margin:0 0 6px; }
+  .bühne .sub { color:#3d5a40; font-size:1.5rem; }
   .balken { margin:28px 0; }
   .balken .kopf { display:flex; justify-content:space-between; font-size:2rem; margin-bottom:8px; }
-  .balken .kopf b { color:var(--gold); }
-  .spur { height:28px; background:rgba(255,255,255,.15); border-radius:14px; overflow:hidden; }
+  .balken .kopf b { color:var(--blau); }
+  .spur { height:28px; background:rgba(0,0,0,.08); border-radius:14px; overflow:hidden; }
   .spur div { height:100%; width:0; background:var(--gold); border-radius:14px; transition:width .6s; }
-  .anzahl { font-size:1.8rem; margin-top:20px; color:#c9d4f2; }
-  .anzahl b { color:#fff; font-size:2.4rem; }
+  .anzahl { font-size:1.8rem; margin-top:20px; color:#3d5a40; }
+  .anzahl b { color:#16301a; font-size:2.4rem; }
   .qrbox { background:#fff; color:#111; border-radius:20px; padding:24px; text-align:center; align-self:start; }
   .qrbox img { width:100%; height:auto; }
   .qrbox p { font-size:1.4rem; font-weight:700; margin:12px 0 0; color:var(--blau); }
   .stimmen { margin-top:30px; }
-  .stimmen h2 { font-size:1.8rem; margin:0 0 12px; color:var(--gold); }
-  .zitat { background:rgba(255,255,255,.1); border-radius:12px; padding:14px 18px; margin:10px 0; font-size:1.5rem; }
+  .stimmen h2 { font-size:1.8rem; margin:0 0 12px; color:var(--blau); }
+  .zitat { background:#fff; border-radius:12px; padding:14px 18px; margin:10px 0; font-size:1.5rem; }
+  footer { text-align:center; color:#3d5a40; font-size:.95rem; padding:10px 16px 24px; }
+  body.beamer footer { font-size:1.4rem; }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<footer>KI-Kompass · Trainerin: Charlotte · Trainer: Laszlo</footer>
 
 <script>
 const SUPABASE_URL = "https://cpsjjfbtazjyxpkmeljl.supabase.co";
