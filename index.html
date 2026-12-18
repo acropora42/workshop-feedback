@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="app-version" content="1.0.0">
+<title>eCompC · KI-Workshop Feedback</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root { --orange:#e8710a; --dunkel:#7a3a05; --gold:#f5a300; --text:#3b2410; --grau:#8a6a4f; --hell:#ffe9d2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--hell); color:var(--text); }
+  .handy { max-width:520px; margin:0 auto; padding:20px 18px 20px; }
+  header { text-align:center; margin-bottom:18px; }
+  header .logo { font-size:2.4rem; }
+  h1 { margin:4px 0; color:var(--dunkel); font-size:1.5rem; }
+  .sub { color:var(--grau); margin:0; }
+  .karte { background:#fff; border-radius:16px; padding:16px; margin:14px 0; box-shadow:0 2px 8px rgba(122,58,5,.08); }
+  .frage { font-weight:600; font-size:1.15rem; margin-bottom:10px; }
+  .sterne { display:flex; justify-content:space-between; gap:6px; }
+  .sterne button { flex:1; font-size:2.2rem; line-height:1; padding:10px 0; border:none; background:#fdf1e4; border-radius:12px; color:#e3cdb8; cursor:pointer; }
+  .sterne button.an { color:var(--gold); background:#fff2cc; }
+  textarea { width:100%; min-height:90px; font:inherit; font-size:1.05rem; padding:12px; border:2px solid #f1dcc6; border-radius:12px; resize:vertical; }
+  .zaehler { text-align:right; color:var(--grau); font-size:.85rem; }
+  .senden { width:100%; font-size:1.3rem; font-weight:700; padding:18px; border:none; border-radius:14px; background:var(--orange); color:#fff; cursor:pointer; }
+  .senden:disabled { background:#e9b98d; }
+  .hinweis { color:#b42318; text-align:center; min-height:1.2em; }
+  .danke { text-align:center; font-size:1.3rem; }
+  .zeile { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #fdf1e4; }
+  .zeile:last-child { border-bottom:none; }
+  .wert { font-weight:700; color:var(--dunkel); font-size:1.3rem; }
+  .klein { color:var(--grau); font-size:.9rem; text-align:center; }
+  footer { text-align:center; color:var(--grau); font-size:.95rem; padding:10px 16px 24px; }
+
+  /* Beamer */
+  .bühne { display:grid; grid-template-columns: 1fr 360px; gap:40px; padding:40px 50px; align-content:start; }
+  .bühne h1 { font-size:3rem; margin:0 0 6px; }
+  .bühne .sub { font-size:1.5rem; }
+  .balken { margin:26px 0; }
+  .balken .kopf { display:flex; justify-content:space-between; font-size:2rem; margin-bottom:8px; }
+  .balken .kopf b { color:var(--dunkel); }
+  .spur { height:28px; background:rgba(122,58,5,.12); border-radius:14px; overflow:hidden; }
+  .spur div { height:100%; width:0; background:var(--orange); border-radius:14px; transition:width .6s; }
+  .anzahl { font-size:1.8rem; margin-top:20px; color:var(--grau); }
+  .anzahl b { color:var(--text); font-size:2.4rem; }
+  .qrbox { background:#fff; border-radius:20px; padding:24px; text-align:center; align-self:start; }
+  .qrbox img { width:100%; height:auto; }
+  .qrbox p { font-size:1.4rem; font-weight:700; margin:12px 0 0; color:var(--dunkel); }
+  .stimmen { margin-top:30px; }
+  .stimmen h2 { font-size:1.8rem; margin:0 0 12px; color:var(--dunkel); }
+  .zitat { background:#fff; border-radius:12px; padding:14px 18px; margin:10px 0; font-size:1.5rem; }
+  body.beamer footer { font-size:1.4rem; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<footer>Vortragender: Laszlo Viktor Kovacs</footer>
+
+<script>
+const SUPABASE_URL = "https://cpsjjfbtazjyxpkmeljl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_n_CnDmac6BYxwgj-IJ8wSQ_V1IwOv_n"; // öffentlicher Schlüssel, abgesichert durch RLS
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const TABELLE = "ecompc_feedback";
+const TITEL = "Interner lustiger KI-Workshop eCompC";
+const FRAGEN = [
+  { key: "gesamt", text: "Wie hat dir der Workshop insgesamt gefallen?", kurz: "Gesamteindruck" },
+  { key: "spass",  text: "Wie viel Spaß hat es gemacht?", kurz: "Spaßfaktor" },
+  { key: "nutzen", text: "Wie nützlich ist das für deine Arbeit?", kurz: "Nützlichkeit" },
+];
+const istBeamer = new URLSearchParams(location.search).has("beamer");
+const app = document.getElementById("app");
+
+function el(tag, attrs = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const k of kinder) e.append(k);
+  return e;
+}
+async function ladeAlle() {
+  const { data, error } = await db.from(TABELLE).select("gesamt,spass,nutzen,kommentar,created_at").order("created_at", { ascending: false });
+  if (error) { console.error(error); return []; }
+  return data;
+}
+function schnitt(rows, key) {
+  if (!rows.length) return 0;
+  return rows.reduce((s, r) => s + r[key], 0) / rows.length;
+}
+const fmt = n => n.toLocaleString("de-AT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/* ---------- Handy ---------- */
+function handy() {
+  if (localStorage.getItem("ecompc_abgestimmt")) return ergebnisHandy();
+  const antwort = {};
+  const wrap = el("div", { class: "handy" },
+    el("header", {}, el("div", { class: "logo" }, "🤖😄"), el("h1", {}, TITEL), el("p", { class: "sub" }, "Dein kurzes Feedback – anonym"))
+  );
+  for (const f of FRAGEN) {
+    const reihe = el("div", { class: "sterne" });
+    for (let i = 1; i <= 5; i++) {
+      const b = el("button", { type: "button", "aria-label": i + " Sterne" }, "★");
+      b.onclick = () => {
+        antwort[f.key] = i;
+        [...reihe.children].forEach((x, idx) => x.classList.toggle("an", idx < i));
+        pruefe();
+      };
+      reihe.append(b);
+    }
+    wrap.append(el("div", { class: "karte" }, el("div", { class: "frage" }, f.text), reihe));
+  }
+  const ta = el("textarea", { maxlength: "300", placeholder: "Dein Feedback (freiwillig)" });
+  const zaehler = el("div", { class: "zaehler" }, "0 / 300");
+  ta.oninput = () => zaehler.textContent = ta.value.length + " / 300";
+  wrap.append(el("div", { class: "karte" }, el("div", { class: "frage" }, "Was möchtest du uns sagen?"), ta, zaehler));
+
+  const hinweis = el("div", { class: "hinweis" });
+  const knopf = el("button", { class: "senden", disabled: "" }, "Absenden");
+  function pruefe() { knopf.disabled = !FRAGEN.every(f => antwort[f.key]); }
+  knopf.onclick = async () => {
+    knopf.disabled = true; knopf.textContent = "Wird gesendet …"; hinweis.textContent = "";
+    const text = ta.value.trim().slice(0, 300);
+    const { error } = await db.from(TABELLE).insert({ ...antwort, kommentar: text || null });
+    if (error) {
+      console.error(error);
+      hinweis.textContent = "Das hat nicht geklappt. Bitte nochmal versuchen.";
+      knopf.textContent = "Absenden"; knopf.disabled = false;
+      return;
+    }
+    localStorage.setItem("ecompc_abgestimmt", "1");
+    ergebnisHandy(true);
+  };
+  wrap.append(hinweis, knopf);
+  app.replaceChildren(wrap);
+}
+
+async function ergebnisHandy(frisch) {
+  const box = el("div", { class: "karte" });
+  app.replaceChildren(el("div", { class: "handy" },
+    el("header", {}, el("div", { class: "logo" }, "🎉"), el("h1", {}, "Danke!"),
+      el("p", { class: "sub" }, frisch ? "Dein Feedback ist angekommen." : "Du hast schon abgestimmt.")),
+    el("div", { class: "danke" }, "So sieht es bisher aus:"),
+    box,
+    el("p", { class: "klein" }, "Aktualisiert sich automatisch.")
+  ));
+  async function zeichne() {
+    const rows = await ladeAlle();
+    box.replaceChildren(
+      ...FRAGEN.map(f => el("div", { class: "zeile" }, el("span", {}, f.kurz), el("span", { class: "wert" }, "★ " + fmt(schnitt(rows, f.key))))),
+      el("div", { class: "zeile" }, el("span", {}, "Antworten"), el("span", { class: "wert" }, String(rows.length)))
+    );
+  }
+  zeichne();
+  live(zeichne);
+}
+
+/* ---------- Beamer ---------- */
+function beamer() {
+  document.body.classList.add("beamer");
+  document.title = "eCompC · Beamer";
+  const handyUrl = location.origin + location.pathname;
+  const qr = qrcode(0, "M"); qr.addData(handyUrl); qr.make();
+
+  const balken = FRAGEN.map(f => {
+    const wert = el("b", {}, "–"), fuell = el("div");
+    return { f, wert, fuell, node: el("div", { class: "balken" }, el("div", { class: "kopf" }, el("span", {}, f.kurz), wert), el("div", { class: "spur" }, fuell)) };
+  });
+  const anzahl = el("b", {}, "0");
+  const zitate = el("div");
+  const links = el("div", {},
+    el("h1", {}, "🤖😄 " + TITEL),
+    el("p", { class: "sub" }, "Wie hat es euch gefallen?"),
+    ...balken.map(b => b.node),
+    el("div", { class: "anzahl" }, anzahl, " Antworten"),
+    el("div", { class: "stimmen" }, el("h2", {}, "Euer Feedback"), zitate)
+  );
+  const qrbox = el("div", { class: "qrbox" });
+  qrbox.innerHTML = qr.createImgTag(8, 8);
+  qrbox.append(el("p", {}, "Mit dem Handy scannen"));
+  app.replaceChildren(el("div", { class: "bühne" }, links, qrbox));
+
+  async function zeichne() {
+    const rows = await ladeAlle();
+    for (const b of balken) {
+      const s = schnitt(rows, b.f.key);
+      b.wert.textContent = rows.length ? "★ " + fmt(s) : "–";
+      b.fuell.style.width = (s / 5 * 100) + "%";
+    }
+    anzahl.textContent = rows.length;
+    const texte = rows.filter(r => r.kommentar).slice(0, 5);
+    zitate.replaceChildren(...texte.map(r => el("div", { class: "zitat" }, "„" + r.kommentar + "“")));
+  }
+  zeichne();
+  live(zeichne);
+}
+
+/* ---------- Live-Aktualisierung ---------- */
+function live(neu) {
+  db.channel("ecompc-live")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: TABELLE }, () => neu())
+    .subscribe();
+}
+
+istBeamer ? beamer() : handy();
+</script>
+</body>
+</html>
